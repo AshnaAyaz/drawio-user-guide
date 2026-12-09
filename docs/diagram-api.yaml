@@ -1,0 +1,267 @@
+openapi: 3.0.3
+info:
+  title: Diagram API – Documentation Example
+  version: "1.0.0"
+  description: |
+    Use this API to get information about your diagrams and export them as
+    images or PDFs from your own apps.
+
+    > **Note:** This is a **fictional API**, created for an individual
+    > technical writing project to show how a diagram API could be
+    > documented. It is **not** an official draw.io API, and the server
+    > address is an example.
+
+    | Endpoint | Use it to |
+    |---|---|
+    | **GET /diagrams/{diagramId}** | Get the details of one diagram |
+    | **POST /diagrams/{diagramId}/export** | Export a diagram as PNG, SVG, or PDF |
+
+    ### Key terms
+    - **Diagram:** a file that contains one or more pages of shapes and connectors.
+    - **Page:** one drawing area in a diagram. Pages are numbered from 1.
+    - **Export:** a copy of a diagram page in another format, such as PNG.
+
+    ### Authentication
+    Send your API key in the `Authorization` header of every request:
+    `Authorization: Bearer YOUR_API_KEY`
+
+    Related user guide: [draw.io User Guide](https://github.com/AshnaAyaz/drawio-user-guide/wiki)
+servers:
+  - url: https://api.example.com/v1
+    description: Example server (fictional)
+tags:
+  - name: Diagrams
+    description: Get information about a diagram.
+  - name: Export
+    description: Export a diagram to another format.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    diagramId:
+      name: diagramId
+      in: path
+      required: true
+      description: |
+        The ID of the diagram. You find it in the diagram's address, or in
+        the response of **GET /diagrams/{diagramId}**.
+      schema:
+        type: string
+      example: holiday-request
+  schemas:
+    Diagram:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The diagram's ID.
+          example: holiday-request
+        name:
+          type: string
+          description: The diagram's name.
+          example: Holiday request process
+        pages:
+          type: array
+          description: The pages in the diagram, in order.
+          items:
+            type: object
+            properties:
+              number:
+                type: integer
+                example: 1
+              name:
+                type: string
+                example: Process
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the diagram was last changed.
+          example: "2026-12-08T10:30:00Z"
+    ExportRequest:
+      type: object
+      required:
+        - format
+      properties:
+        format:
+          type: string
+          enum: [png, svg, pdf]
+          description: The file format to export to.
+          example: png
+        page:
+          type: integer
+          minimum: 1
+          default: 1
+          description: The number of the page to export.
+          example: 1
+        background:
+          type: boolean
+          default: true
+          description: "`true` exports the page with a white background. `false` exports a transparent background (PNG and SVG only)."
+          example: true
+    Export:
+      type: object
+      properties:
+        downloadUrl:
+          type: string
+          description: The link to download the exported file.
+          example: https://api.example.com/v1/downloads/abc123.png
+        format:
+          type: string
+          example: png
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the download link stops working.
+          example: "2026-12-08T11:30:00Z"
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+          example: diagram_not_found
+        message:
+          type: string
+          example: No diagram with this ID exists.
+security:
+  - bearerAuth: []
+paths:
+  /diagrams/{diagramId}:
+    get:
+      tags:
+        - Diagrams
+      summary: Get a diagram
+      operationId: getDiagram
+      description: |
+        Returns the details of one diagram: its name, its pages, and when it
+        was last changed.
+
+        **Benefit:** Show information about a diagram in your own app, for
+        example a list of pages, without opening the diagram editor.
+
+        **How to use it:**
+        1. Find the ID of the diagram, for example `holiday-request`.
+        2. Send a GET request with the ID:
+           `https://api.example.com/v1/diagrams/holiday-request`
+        3. Read the diagram's name and pages in the response.
+
+        **Good to know:**
+        - The response does not include the drawing itself. To get an image
+          of a page, use **POST /diagrams/{diagramId}/export**.
+      parameters:
+        - $ref: "#/components/parameters/diagramId"
+      responses:
+        "200":
+          description: |
+            The request worked. The response contains the diagram's details.
+
+            | Field | What it means |
+            |---|---|
+            | `id` | The diagram's ID |
+            | `name` | The diagram's name |
+            | `pages` | The pages in the diagram, each with its number and name |
+            | `updatedAt` | When the diagram was last changed |
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Diagram"
+        "401":
+          description: |
+            **Unauthorized.** The API key is missing or not valid.
+
+            **Fix:** Send your API key in the `Authorization` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: |
+            **Not found.** No diagram with this ID exists.
+
+            **Fix:** Check the diagram ID.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /diagrams/{diagramId}/export:
+    post:
+      tags:
+        - Export
+      summary: Export a diagram
+      operationId: exportDiagram
+      description: |
+        Exports one page of a diagram to PNG, SVG, or PDF, and returns a link
+        to download the file.
+
+        **Benefit:** Create images of your diagrams automatically, for
+        example to add the latest version of a process diagram to a weekly
+        report.
+
+        **How to use it:**
+        1. Find the ID of the diagram and the number of the page you want.
+        2. Send a POST request with the format and page number in the body:
+           `https://api.example.com/v1/diagrams/holiday-request/export`
+        3. Open the `downloadUrl` in the response to download the file.
+
+        **Good to know:**
+        - The download link works for one hour. After that, export again.
+        - The original diagram does not change.
+      parameters:
+        - $ref: "#/components/parameters/diagramId"
+      requestBody:
+        required: true
+        description: The export settings.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportRequest"
+            example:
+              format: png
+              page: 1
+              background: true
+      responses:
+        "200":
+          description: |
+            The request worked. The response contains the link to the
+            exported file.
+
+            | Field | What it means |
+            |---|---|
+            | `downloadUrl` | The link to download the file |
+            | `format` | The format of the file |
+            | `expiresAt` | When the download link stops working |
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Export"
+        "400":
+          description: |
+            **Bad request.** A setting in the request body is not valid.
+            Common causes:
+            - `format` is not `png`, `svg`, or `pdf`.
+            - `page` is higher than the number of pages in the diagram.
+
+            **Fix:** Check the settings in the request body.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: |
+            **Unauthorized.** The API key is missing or not valid.
+
+            **Fix:** Send your API key in the `Authorization` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: |
+            **Not found.** No diagram with this ID exists.
+
+            **Fix:** Check the diagram ID.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
